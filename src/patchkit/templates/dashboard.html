@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}patchkit — review console{% endblock %}
+{% block crumb %}review console{% endblock %}
+{% block content %}
+<nav class="sub"><a href="/" class="on">Library</a><a href="#new">New patch</a></nav>
+
+<div class="tiles">
+  <div class="tile"><div class="label">Patches</div><div class="value accent">{{ stats.patches }}</div></div>
+  <div class="tile"><div class="label">File changes</div><div class="value">{{ stats.file_changes }}</div></div>
+  <div class="tile"><div class="label">Insertions</div><div class="value add">+{{ stats.added }}</div></div>
+  <div class="tile"><div class="label">Deletions</div><div class="value del">−{{ stats.removed }}</div></div>
+  <div class="tile"><div class="label">Net</div><div class="value">{{ stats.net }}</div></div>
+</div>
+
+{% if stats.patches %}
+<div class="cols2">
+  <div class="card">
+    <h2>Churn by language</h2>
+    {% for lang in stats.languages %}
+    <div class="bar-row">
+      <span class="k" title="{{ lang.language }}">{{ lang.language }}</span>
+      <span class="track">
+        <span class="seg add" style="width:{{ (lang.added / stats.lang_max_churn * 100) if stats.lang_max_churn else 0 }}%"></span>
+        <span class="seg del" style="width:{{ (lang.removed / stats.lang_max_churn * 100) if stats.lang_max_churn else 0 }}%"></span>
+      </span>
+      <span class="v">{{ lang.files }}f · {{ lang.churn }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="card">
+    <h2>Activity</h2>
+    <div class="spark">
+      {% for day in stats.timeline %}
+      <div class="col" title="{{ day.date }}: +{{ day.added }} −{{ day.removed }} ({{ day.patches }})">
+        <span class="stack" style="height:{{ ((day.added + day.removed) / stats.timeline_max * 78) if stats.timeline_max else 2 }}px"></span>
+        <span class="d">{{ day.date[5:] }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card topfiles">
+  <h2>Busiest files</h2>
+  {% for f in stats.top_files %}
+  <div class="tf"><span class="p" title="{{ f.path }}">{{ f.path }}</span>
+    <span class="n"><span class="add">+{{ f.added }}</span> <span class="del">−{{ f.removed }}</span></span></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Library</h2>
+  {% if records %}
+  <div class="lib">
+    {% for r in records %}
+    <div class="item">
+      <div class="ttl">
+        <a href="/patches/{{ r.id }}">{{ r.title }}</a>
+        <div class="sub">{{ r.created_at[:10] }} · {{ r.files }} file{{ '' if r.files == 1 else 's' }}</div>
+      </div>
+      <div class="nums"><span class="add">+{{ r.added }}</span> <span class="del">−{{ r.removed }}</span></div>
+      <div class="rev {{ 'done' if r.reviewed_paths|length == r.files and r.files else '' }}">
+        {{ r.reviewed_paths|length }}/{{ r.files }} reviewed
+      </div>
+      <form class="inline-form" method="post" action="/patches/{{ r.id }}/delete"
+            onsubmit="return confirm('Delete this patch?')">
+        <button class="revbtn" type="submit">Delete</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">No patches yet — paste a unified diff below to start a library.</p>
+  {% endif %}
+</div>
+
+<div class="card" id="new">
+  <h2>Save a patch</h2>
+  {% if error %}<div class="error-banner">{{ error }}</div>{% endif %}
+  <form method="post" action="/patches">
+    <label for="title">Title (optional)</label>
+    <input type="text" id="title" name="title" placeholder="what this change does">
+    <label for="diff" style="margin-top:10px">Unified diff</label>
+    <textarea id="diff" name="diff" placeholder="diff --git a/file b/file&#10;@@ -1,3 +1,4 @@&#10;…">{{ draft }}</textarea>
+    <div style="margin-top:10px"><button class="btn" type="submit">Save to library</button></div>
+  </form>
+</div>
+{% endblock %}

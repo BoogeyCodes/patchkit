@@ -10,19 +10,22 @@ from patchkit.parser import PatchError, parse_patch
 
 
 def _serve(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="patchkit serve", description="Run the web diff viewer.")
+    parser = argparse.ArgumentParser(prog="patchkit serve", description="Run the web patch review console.")
     parser.add_argument("--host", default="127.0.0.1", help="interface to bind (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8000, help="port to listen on (default: 8000)")
+    parser.add_argument("--db", default="patchkit.db", help="SQLite database file (default: patchkit.db)")
+    parser.add_argument("--no-seed", action="store_true", help="do not add example patches to an empty library")
     args = parser.parse_args(argv)
     try:
         import uvicorn
     except ModuleNotFoundError:
-        print("the web viewer needs the extra: pip install 'patchkit[web]'", file=sys.stderr)
+        print("the web console needs the extra: pip install 'patchkit[web]'", file=sys.stderr)
         return 1
-    from patchkit.web import create_app
+    from patchkit.web import create_app_from_path
 
-    print(f"patchkit viewer on http://{args.host}:{args.port}", file=sys.stderr)
-    uvicorn.run(create_app(), host=args.host, port=args.port, log_level="warning")
+    app = create_app_from_path(args.db, seed=not args.no_seed)
+    print(f"patchkit console on http://{args.host}:{args.port} (db: {args.db})", file=sys.stderr)
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
     return 0
 
 

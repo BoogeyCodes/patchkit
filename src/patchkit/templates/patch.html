@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ record.title }} — patchkit{% endblock %}
+{% block crumb %}review{% endblock %}
+{% block content %}
+<nav class="sub"><a href="/">← Library</a></nav>
+
+<h1>{{ record.title }}</h1>
+<p class="muted">{{ record.created_at[:10] }} · {{ one_line }}</p>
+
+<div class="tiles">
+  <div class="tile"><div class="label">Files</div><div class="value">{{ summary.files }}</div></div>
+  <div class="tile"><div class="label">Insertions</div><div class="value add">+{{ summary.added }}</div></div>
+  <div class="tile"><div class="label">Deletions</div><div class="value del">−{{ summary.removed }}</div></div>
+  <div class="tile"><div class="label">Net</div><div class="value">{{ summary.net }}</div></div>
+</div>
+
+<div class="card">
+  <div class="toolbar">
+    <div class="seg-toggle">
+      <a href="?view=unified" class="{{ 'on' if view == 'unified' else '' }}">Unified</a>
+      <a href="?view=split" class="{{ 'on' if view == 'split' else '' }}">Split</a>
+    </div>
+    <div class="grow"></div>
+    <span class="muted" style="font-size:13px">{{ reviewed_count }}/{{ paths|length }} files reviewed</span>
+  </div>
+  <div class="progress"><div class="fill" style="width:{{ (reviewed_count / paths|length * 100) if paths|length else 0 }}%"></div></div>
+</div>
+
+<div class="card diffstat">
+  <h2>Changed files</h2>
+  {% for b in stat %}
+  <div class="row">
+    <span class="p mono">{{ b.path }}</span>
+    <span class="blocks">{% for _ in range(b.plus_blocks) %}<span class="plus">■</span>{% endfor %}{% for _ in range(b.minus_blocks) %}<span class="minus">■</span>{% endfor %}</span>
+    <span class="n">+{{ b.added }} −{{ b.removed }}</span>
+  </div>
+  {% endfor %}
+</div>
+
+{% set files = files_split if view == 'split' else files_unified %}
+{% for file in files %}
+<div class="card">
+  <div class="filehead">
+    <span><span class="badge b-{{ file.kind }}">{{ file.kind }}</span>
+      <span class="mono">{{ file.path }}</span></span>
+    <span class="right">
+      <span class="muted" style="font-size:12px"><span style="color:var(--add)">+{{ file.added }}</span>
+        <span style="color:var(--del)">−{{ file.removed }}</span></span>
+      <form class="inline-form" method="post" action="/patches/{{ record.id }}/review">
+        <input type="hidden" name="path" value="{{ file.path }}">
+        <input type="hidden" name="view" value="{{ view }}">
+        <button class="revbtn {{ 'on' if file.path in reviewed else '' }}" type="submit">{{ '✓ reviewed' if file.path in reviewed else 'mark reviewed' }}</button>
+      </form>
+    </span>
+  </div>
+
+  {% if view == 'split' %}
+  <div class="diff split">
+    {% for h in file.hunks %}
+    <div class="hunkhdr">{{ h.header }}</div>
+    {% for row in h.rows %}
+    <div class="srow">
+      <span class="cell {{ row.left_kind }}"><span class="gut">{{ row.left_no or '' }}</span><span class="txt">{{ row.left_text if row.left_text is not none else '' }}</span></span>
+      <span class="cell {{ row.right_kind }}"><span class="gut">{{ row.right_no or '' }}</span><span class="txt">{{ row.right_text if row.right_text is not none else '' }}</span></span>
+    </div>
+    {% endfor %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="diff">
+    {% for h in file.hunks %}
+    <div class="hunkhdr">{{ h.header }}</div>
+    {% for row in h.rows %}
+    <div class="drow {{ 'add' if row.marker == '+' else 'del' if row.marker == '-' else '' }}">
+      <span class="gut">{{ row.old_no or '' }}</span>
+      <span class="gut">{{ row.new_no or '' }}</span>
+      <span class="txt">{{ row.text }}</span>
+    </div>
+    {% endfor %}
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+
+<div class="card note">
+  <h2>Review note</h2>
+  <form method="post" action="/patches/{{ record.id }}/note">
+    <input type="hidden" name="view" value="{{ view }}">
+    <textarea name="note" placeholder="what you want to flag on this patch…">{{ record.note }}</textarea>
+    <div style="margin-top:8px"><button class="btn" type="submit">Save note</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Dry-run apply</h2>
+  <p class="muted" style="font-size:13px;margin-top:0">Apply one file's change to pasted content and see the result, or the exact mismatch.</p>
+  <label for="apply-path">File</label>
+  <select id="apply-path">{% for p in paths %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</select>
+  <label for="apply-original" style="margin-top:10px">Original content (leave blank for a new file)</label>
+  <textarea id="apply-original" placeholder="paste the file this patch applies to…"></textarea>
+  <div style="margin-top:10px"><button class="btn" id="apply-btn" type="button">Apply (dry run)</button></div>
+  <div id="apply-out"></div>
+</div>
+
+<script>
+  const DIFF = {{ record.diff | tojson }};
+  const out = document.getElementById('apply-out');
+  document.getElementById('apply-btn').onclick = async () => {
+    const path = document.getElementById('apply-path').value;
+    const original = document.getElementById('apply-original').value;
+    out.innerHTML = '';
+    const res = await fetch('/api/apply', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ diff: DIFF, path, original })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      out.innerHTML = '<div class="applied"><span class="ok-text">applied cleanly →</span>\n' +
+        data.result.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</div>';
+    } else {
+      out.innerHTML = '<div class="applied err-text">' +
+        String(data.error).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</div>';
+    }
+  };
+</script>
+{% endblock %}
