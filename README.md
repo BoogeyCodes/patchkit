@@ -5,9 +5,9 @@
 ![CLI: no dependencies](https://img.shields.io/badge/CLI-no%20dependencies-success)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-Parse, summarise and **apply unified diffs** — from a library, a CLI, or a **web viewer**. patchkit
-reads a diff into a structured model, tells you what it touches (files, hunks, lines added/removed),
-and applies it to file contents so you can check the result.
+Parse, summarise and **apply unified diffs** — from a library, a CLI, or a **web review console**.
+patchkit reads a diff into a structured model, tells you what it touches (files, hunks, lines
+added/removed), and applies it to file contents so you can check the result.
 
 ```python
 from patchkit import parse_patch, apply_patch
@@ -24,25 +24,33 @@ patchkit change.diff --stat          # per-file breakdown + summary
 git diff | patchkit                  # read a diff from stdin
 ```
 
-## The viewer (web)
+## The review console (web)
 
-Paste a unified diff in the browser and see it rendered — a summary, a per-file diffstat, and each
-hunk with old/new line numbers and coloured add/remove lines — then **dry-run apply** a file's change
-to pasted content to confirm it fits (or see the exact context-mismatch error).
+`patchkit serve` is a **patch review console**: a persistent, SQLite-backed library of saved patches
+with a dashboard across them, and a review view for each.
 
-![patchkit diff viewer](docs/dashboard.png)
+![patchkit review console dashboard](docs/console.png)
+
+- **Dashboard** — totals, churn by language, the busiest files, and an activity timeline across every
+  saved patch.
+- **Review view** — each patch rendered **unified or side-by-side (split)**, with per-file *reviewed*
+  tracking and a progress bar, a review note, and a **dry-run apply** panel that applies a file's
+  change to pasted content and shows the result or the exact context-mismatch error.
+
+![a patch under review, split view](docs/review.png)
 
 ```bash
 pip install "patchkit[web]"
-patchkit serve                       # http://localhost:8000
+patchkit serve                       # http://localhost:8000 (SQLite at ./patchkit.db)
 ```
 
-The same logic is a JSON API: `POST /api/parse` (`{ "diff": "..." }` → summary, stat, paths) and
-`POST /api/apply` (`{ "diff", "path", "original" }` → the patched content or an error). Run it with
-Docker:
+Everything is also a JSON API: `GET`/`POST /api/patches`, `GET`/`DELETE /api/patches/{id}`,
+`GET /api/stats`, plus the stateless `POST /api/parse` (`{ "diff" }` → summary, stat, paths) and
+`POST /api/apply` (`{ "diff", "path", "original" }` → patched content or an error). Run it with Docker
+(the library lives on a `/data` volume):
 
 ```bash
-docker build -t patchkit . && docker run -p 8000:8000 patchkit
+docker build -t patchkit . && docker run -p 8000:8000 -v patchkit-data:/data patchkit
 ```
 
 ## Why
@@ -85,11 +93,13 @@ pip install -e ".[dev]"
 pytest
 ```
 
-Thirty-three tests covering parsing (modifications, new files, deletions, multi-file summaries, hunk
-counts, singular/plural wording, non-diff rejection), applying (modify, create, delete, add-only
-hunks, context mismatch, missing target, input immutability) and the CLI — plus the viewer's render
-model (hunk line-numbering, change kinds, diffstat, single-file apply) and the FastAPI app via
-`TestClient` (rendering, the JSON API, apply success and context mismatch). CI runs on Python
+Fifty-nine tests. The library covers parsing (modifications, new files, deletions, multi-file
+summaries, hunk counts, singular/plural wording, non-diff rejection), applying (modify, create, delete,
+add-only hunks, context mismatch, missing target, input immutability) and the CLI. The console adds the
+render models (unified rows and the side-by-side **split** pairing, including uneven runs), file-language
+classification and the dashboard statistics, the SQLite store (save/get/list/delete, reviewed flags,
+notes, persistence across connections, seeding), and the FastAPI app via `TestClient` (the dashboard,
+saving and the review flow, per-file review, notes, delete, and the JSON API). CI runs on Python
 3.10–3.13.
 
 ## Project layout
@@ -100,9 +110,11 @@ src/patchkit
 ├── parser.py   unified-diff text -> Patch
 ├── apply.py    apply a Patch to in-memory file contents
 ├── cli.py      summarise a diff from a file or stdin (+ `serve`)
-├── view.py     render model for the viewer: numbered rows, diffstat, apply ([web])
-├── web.py      FastAPI diff viewer + JSON API ([web])
-└── templates/  the viewer's HTML (inline-styled, no asset pipeline)
+├── view.py     render model: numbered rows, diffstat, single-file apply ([web])
+├── review.py   split diff model, language classification, dashboard stats ([web])
+├── store.py    SQLite library of saved patches and their review state ([web])
+├── web.py      FastAPI review console + JSON API ([web])
+└── templates/  the console's HTML (inline-styled, no asset pipeline)
 tests/          pytest suite
 ```
 

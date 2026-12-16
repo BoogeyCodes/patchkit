@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "patchkit"
-version = "0.2.0"
-description = "Parse, summarise and apply unified diffs, with no dependencies."
+version = "0.3.0"
+description = "Parse, summarise and apply unified diffs, with no dependencies — plus a web review console."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Abdul Raheem" }]

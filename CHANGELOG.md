@@ -2,6 +2,25 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.0]
+
+### Added
+- **A patch review console** — the web viewer grows into a persistent, multi-patch workspace backed by
+  SQLite (`patchkit serve --db patchkit.db`):
+  - A **library** of saved patches, each with its summary stats, and a **dashboard** across them:
+    totals, churn by language, the busiest files, and an activity timeline.
+  - A **review view** per patch: a **unified or side-by-side (split)** rendering, per-file *reviewed*
+    tracking with a progress bar, a review note, and the dry-run **apply** panel.
+  - A full JSON API: `GET/POST /api/patches`, `GET/DELETE /api/patches/{id}`, `GET /api/stats`, and the
+    existing `POST /api/parse` / `POST /api/apply`.
+- `patchkit.store.PatchStore` — a thread-safe SQLite library of patches and their review state.
+- `patchkit.review` — pure helpers for the split diff model, file-language classification, and the
+  cross-patch dashboard statistics.
+
+### Changed
+- `patchkit serve` now launches the review console (new `--db` / `--no-seed` flags) and seeds a few
+  example patches into an empty library; the Dockerfile keeps the database on a `/data` volume.
+
 ## [0.2.0]
 
 ### Added

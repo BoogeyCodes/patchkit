@@ -9,7 +9,7 @@ from patchkit.apply import ApplyError, apply_patch
 from patchkit.model import FileChange, Hunk, Patch
 from patchkit.parser import PatchError, parse_patch
 
-__version__ = "0.1.0"
+__version__ = "0.3.0"
 __all__ = [
     "parse_patch",
     "PatchError",
